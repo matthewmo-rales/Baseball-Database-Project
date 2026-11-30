@@ -22,16 +22,19 @@ python3 --version
 
 ## 2. Clone and install
 
- The install step downloads about 30 packages; clone plus install took about three minutes in the check.
+The install step downloads about 30 packages; clone plus install took about three minutes in the check.
 
 ```powershell
 # Windows PowerShell
 git clone https://github.com/matthewmo-rales/Baseball-Database-Project Baseball-analytics-db
 cd Baseball-analytics-db
 py -3.14 -m venv venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
+
+The `Set-ExecutionPolicy` line lets `Activate.ps1` run in this PowerShell window only. `RemoteSigned` still blocks unsigned scripts downloaded from the internet, and the setting resets when the window closes.
 
 ```sh
 # macOS/Linux
@@ -42,7 +45,7 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Every later step assumes the virtual environment is active (your prompt starts with `(venv)`). In a new terminal, activate it again with the activation line above. If PowerShell refuses to run `Activate.ps1`, see [Troubleshooting](#7-troubleshooting).
+Every later step assumes the virtual environment is active (your prompt starts with `(venv)`). In a new terminal, run the `Set-ExecutionPolicy` line (Windows) and the activation line again.
 
 ## 3. Build the database
 
@@ -121,6 +124,21 @@ pytest
 
 The suite (489 tests) takes about three minutes. The tests use a small fictional database built from `design/schema.sql`, so they don't need `database/baseball.db`. The 2 tests that check the real database are skipped when it hasn't been built (`487 passed, 2 skipped`).
 
+## Test queries
+
+`test_queries/test_queries.sql` holds five short read-only queries that check the built database (row counts, standings, a home run leaderboard, position averages, a per-season WAR leader). Run them from the repo root:
+
+```sh
+python test_queries/run_test_queries.py
+python test_queries/run_test_queries.py --out test_queries/sample_output.txt   # also save the output
+```
+
+The runner needs only the Python standard library, opens `database/baseball.db` read-only, and exits nonzero if the database is missing or a query errors or returns no rows. Pass `--db PATH` to use another file. Alternatively, with the `sqlite3` command-line tool installed:
+
+```sh
+sqlite3 database/baseball.db < test_queries/test_queries.sql
+```
+
 ## 7. Troubleshooting
 
 **`LOAD FAILED at the final swap: ... is open in another program`**
@@ -143,9 +161,4 @@ flask --app app run --port 5001
 ```
 
 **PowerShell: `Activate.ps1 cannot be loaded because running scripts is disabled`**
-Allow scripts for the current PowerShell window only, then activate again:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
-venv\Scripts\Activate.ps1
-```
+The `Set-ExecutionPolicy` line from [step 2](#2-clone-and-install) wasn't run in this window. Run it, then activate again.
