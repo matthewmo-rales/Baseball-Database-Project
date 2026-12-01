@@ -25,7 +25,7 @@ def seed_note(db_path):
 def fill(rule):
     path = rule.rule
     for name in rule.arguments:
-        value = {"player_id": str(HANK), "note_id": "1"}[name]
+        value = {"player_id": str(HANK), "note_id": "1", "team_id": "TSA"}[name]
         path = re.sub(r"<(?:[^:<>]+:)?" + name + ">", value, path)
     return path
 
@@ -38,7 +38,7 @@ def post_rules(app):
 
 def test_there_are_post_routes_to_check(app):
     endpoints = {r.endpoint for r in post_rules(app)}
-    assert endpoints == {"notes.list_notes", "notes.edit_note", "notes.delete_note"}, (
+    assert endpoints == {"notes.list_notes", "notes.edit_note", "notes.delete_note", "payroll.edit"}, (
         "POST routes changed: every one must be covered by the CSRF sweep below")
 
 
@@ -46,14 +46,18 @@ def test_every_post_route_requires_csrf(app, client, test_db_path):
     """Found through url_map, so a new POST route is swept automatically."""
     seed_note(test_db_path)
     before = query_db(test_db_path, "SELECT * FROM player_notes ORDER BY note_id")
+    stats_before = query_db(test_db_path, "SELECT * FROM team_stats ORDER BY team_id, season_year")
     for rule in post_rules(app):
         url = fill(rule)
         for data in ({"category": "general", "body": "sneaky"},
-                     {"category": "general", "body": "sneaky", "csrf_token": "forged"}):
+                     {"category": "general", "body": "sneaky", "csrf_token": "forged"},
+                     {"season_year": "2015", "payroll_usd": "1", "csrf_token": "forged"},
+                     {"season_year": "2015", "action": "clear"}):
             resp = client.post(url, data=data)
             assert resp.status_code == 400, url
             assert "nothing was saved" in resp.get_data(as_text=True)
     assert query_db(test_db_path, "SELECT * FROM player_notes ORDER BY note_id") == before
+    assert query_db(test_db_path, "SELECT * FROM team_stats ORDER BY team_id, season_year") == stats_before
 
 
 def test_csrf_is_not_disabled_or_exempted(app):

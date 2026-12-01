@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Edit payroll · {{ team.team_name }} · Baseball Analytics{% endblock %}
+{% block content %}
+<header class="page-header">
+  <h1>Edit payroll: {{ team.team_name }}</h1>
+  <p class="caption">Whole US dollars, $1 to {{ "${:,}".format(payroll_max) }}; a leading $ and thousands commas are fine. Clear sets a season's payroll to &mdash; (no value).</p>
+  <p class="caption">Rebuilding the database reloads payroll from <code>database/payroll.csv</code>, so edits made here are overwritten by a rebuild.</p>
+</header>
+
+{% if errors.get("") %}
+<ul class="flashes" role="alert">
+  {% for err in errors[""] %}<li>{{ err }}</li>{% endfor %}
+</ul>
+{% endif %}
+
+<section>
+  {% if rows %}
+  <div class="table-scroll">
+  <table class="results stats">
+    <thead>
+      <tr>
+        <th scope="col">Season</th>
+        <th scope="col" class="num">W&ndash;L</th>
+        <th scope="col" class="num">Payroll</th>
+        <th scope="col">Set or clear</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      {% set key = r.season_year|string %}
+      <tr>
+        <td>{{ r.season_year }}</td>
+        <td class="num">{{ r.wins|num }}&ndash;{{ r.losses|num }}</td>
+        <td class="num">{{ r.payroll_usd|usd }}</td>
+        <td>
+          <div class="payroll-cell">
+            <form method="post" action="{{ url_for('payroll.edit', team_id=team.team_id) }}" novalidate>
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="season_year" value="{{ r.season_year }}">
+              <label class="visually-hidden" for="payroll-{{ r.season_year }}">Payroll for {{ r.season_year }} (US dollars)</label>
+              <input type="text" id="payroll-{{ r.season_year }}" name="payroll_usd" inputmode="numeric"
+                     autocomplete="off" maxlength="19"
+                     value="{{ submitted.get(key, r.payroll_usd if r.payroll_usd is not none else '') }}">
+              <button type="submit">Save</button>
+            </form>
+            {% if r.payroll_usd is not none %}
+            <form method="post" action="{{ url_for('payroll.edit', team_id=team.team_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="season_year" value="{{ r.season_year }}">
+              <button type="submit" name="action" value="clear" class="link-button danger">Clear</button>
+            </form>
+            {% endif %}
+          </div>
+          {% for err in errors.get(key, []) %}<p class="field-error">{{ err }}</p>{% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="notice">No team seasons in the data.</p>
+  {% endif %}
+</section>
+<p class="back-link"><a href="{{ url_for('teams.team', team_id=team.team_id) }}">Back to {{ team.team_name }}</a></p>
+{% endblock %}

@@ -57,8 +57,15 @@ def ordinal(n):
     return f"{n}{suffix}"
 
 
+def usd(value):
+    """Whole dollars: $150,000,000."""
+    if value is None:
+        return DASH
+    return f"${int(value):,}"
+
+
 def init_app(app):
     app.jinja_env.filters.update(
         rate3=rate3, dec=dec, signed=signed, num=num, pct=pct,
-        ip_from_outs=ip_from_outs, ordinal=ordinal,
+        ip_from_outs=ip_from_outs, ordinal=ordinal, usd=usd,
     )

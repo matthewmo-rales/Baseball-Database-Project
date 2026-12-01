@@ -92,6 +92,8 @@ To load payroll, create `database/payroll.csv` with exactly these columns, one h
 
 Then rebuild (step 3, without `--refresh`). To read the file from somewhere else, pass `--payroll PATH`; a `--payroll` path that doesn't exist is an error. More detail: [database/README.md](database/README.md#payroll-optional).
 
+Payroll can also be edited in the app (Edit payroll on any team page). A rebuild reloads payroll from `payroll.csv`, so those edits are overwritten by it; edit the CSV too to keep a correction.
+
 ## 5. Run the app
 
 ```powershell
@@ -122,7 +124,7 @@ pytest
 pytest
 ```
 
-The suite (489 tests) takes about three minutes. The tests use a small fictional database built from `design/schema.sql`, so they don't need `database/baseball.db`. The 2 tests that check the real database are skipped when it hasn't been built (`487 passed, 2 skipped`).
+The suite (595 tests) takes about three minutes. The tests use a small fictional database built from `design/schema.sql`, so they don't need `database/baseball.db`. The 2 tests that check the real database are skipped when it hasn't been built (`593 passed, 2 skipped`).
 
 ## Test queries
 

@@ -33,7 +33,8 @@ More screenshots: [docs/screenshots/](docs/screenshots/).
 - **Charts** built from saved-query output: wOBA leaderboard (Q01), payroll vs. win % (Q03), birth-cohort WAR (Q10), and aging curves (Q16).
 - **Teams** list grouped by league and division, searchable by team name, city or abbreviation.
 - **Team pages** with season results and single-team rosters.
-- **Player notes:** create, edit and delete notes on a player (the app's one write path).
+- **Player notes:** create, edit and delete notes on a player.
+- **Payroll editor:** a front-office admin page per team (`/team/<id>/payroll`) to set, update or clear a season's payroll, the one loaded column that comes from a hand-compiled source. A database rebuild reloads payroll from `payroll.csv`, so in-app edits are overwritten by a rebuild.
 - **Dark-first interface** that follows the operating system's light or dark setting.
 - **Keyboard access:** a skip link to the main content is the first Tab stop, and every interactive element shows a visible focus ring.
 - **Contrast checked to WCAG AA in both themes:** at least 4.5:1 for text and 3:1 for input borders and the focus ring.
@@ -52,7 +53,7 @@ flowchart LR
     jinja --> js
 ```
 
-The loader downloads the source data, builds the database in a temporary file, validates it, and swaps it in. The Flask app is an app factory with 7 blueprints (search, players, compare, notes, saved queries, teams, chart assets); pages read through a read-only connection, and saved queries run the SQL parsed from `queries/analysis.sql` at startup. Charts are built in Python with Plotly and fetched by the page as JSON; `plotly.min.js` is served from the installed package, not a CDN.
+The loader downloads the source data, builds the database in a temporary file, validates it, and swaps it in. The Flask app is an app factory with 8 blueprints (search, players, compare, notes, saved queries, teams, payroll, chart assets); pages read through a read-only connection, and the two POST-only write paths (notes, payroll) each use their own restricted read-write connection, and saved queries run the SQL parsed from `queries/analysis.sql` at startup. Charts are built in Python with Plotly and fetched by the page as JSON; `plotly.min.js` is served from the installed package, not a CDN.
 
 ## Database design
 
@@ -81,8 +82,9 @@ The app is a local demo, but it handles user input on every page and writes to t
 
 | Control | How it's enforced | Tested by |
 | --- | --- | --- |
-| Read-only connection | Every page read uses a connection opened with `mode=ro`. GET routes never open the read-write connection. | `test_ro_connection_rejects_writes`, `test_get_routes_never_open_the_rw_connection` |
-| Authorizer on the only write path | Note writes use a separate read-write connection with a `sqlite3` authorizer that denies by default and allows `INSERT`/`UPDATE`/`DELETE` only on `player_notes`. DDL, `ATTACH`, `PRAGMA` and writes to other tables are refused by SQLite. | `test_rw_authorizer_denies_everything_but_note_writes` (10 statements) |
+| Read-only connection | Every page read uses a connection opened with `mode=ro`. GET routes never open a read-write connection. | `test_ro_connection_rejects_writes`, `test_get_routes_never_open_the_rw_connection`, `test_get_never_opens_a_write_connection` |
+| Authorizer on each write path | Note writes use a separate read-write connection with a `sqlite3` authorizer that denies by default and allows `INSERT`/`UPDATE`/`DELETE` only on `player_notes`. Payroll edits use a second one that allows `UPDATE` of the single column `team_stats.payroll_usd` and nothing else: no `INSERT` or `DELETE` on `team_stats`, no other column, no other table. Neither authorizer is wider because of the other. DDL, `ATTACH`, `PRAGMA` and writes to anything else are refused by SQLite. | `test_rw_authorizer_denies_everything_but_note_writes` (10 statements), `test_payroll_authorizer_denies_everything_else` (25 statements), `test_notes_authorizer_was_not_widened` |
+| Payroll input validation | Whole dollars, 1 to 1,000,000,000, as ASCII digits with an optional leading `$` and properly grouped thousands commas (`$150,000,000`); anything else is a 400 with the form errors and saves nothing. An unknown team or season row is a 404. | `test_bad_amount_is_400_and_saves_nothing`, `test_unknown_season_row_is_404` |
 | Whitelisted saved queries | Saved queries are a server-side registry keyed by slug; an unknown slug is a 404, and no SQL is ever taken from a request. The app refuses to start if `analysis.sql` and the registry disagree. | `test_unknown_slug_is_404`, `test_missing_registry_entry_raises`, `test_extra_registry_entry_raises`, `test_execute_only_ever_receives_registry_sql` |
 | Parameterized SQL | All request values are bound as parameters, including the name-search `LIKE` pattern (escaped in Python, bound with `ESCAPE`). An AST check fails if any `execute` call in `app/` passes SQL that isn't a string literal, a module constant or a `+` of those; the one allowed exception runs registry SQL. | `tests/test_static_sql.py` |
 | CSRF | Flask-WTF protects every POST. A sweep finds every POST route from the URL map and checks that a missing or forged token gets a 400 and saves nothing. | `test_every_post_route_requires_csrf`, `test_csrf_is_not_disabled_or_exempted` |
@@ -97,7 +99,7 @@ The app is a local demo, but it handles user input on every page and writes to t
 pytest
 ```
 
-489 tests, about three minutes. They run against a small fictional database built from `design/schema.sql`, so they don't need the real one; the 2 tests that check the real database are skipped when it hasn't been built. The suite covers the saved-query parser and every query's row count, the charts and their data, player, season, compare and team pages, search, the notes CRUD flow, the loader's atomic rebuild and note carry-over, and the security controls above, including route fuzzing and the static SQL check.
+595 tests, about three minutes. They run against a small fictional database built from `design/schema.sql`, so they don't need the real one; the 2 tests that check the real database are skipped when it hasn't been built. The suite covers the saved-query parser and every query's row count, the charts and their data, player, season, compare and team pages, search, the notes CRUD flow, the loader's atomic rebuild and note carry-over, and the security controls above, including route fuzzing and the static SQL check.
 
 ## Setup
 

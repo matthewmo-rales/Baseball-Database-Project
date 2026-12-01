@@ -32,6 +32,8 @@ ARI,2015,101219554
 - `season_year`: 2015–2025
 - `payroll_usd`: Opening Day payroll in whole US dollars
 
+Payroll edited in the app (the Edit payroll page on each team) is stored only in `baseball.db`, so a rebuild reloads it from this CSV and overwrites those edits. Edit the CSV as well to keep a correction.
+
 To use a file elsewhere: `python scripts/load_data.py --payroll PATH`. An explicit `--payroll` path that doesn't exist is an error.
 
 ## Data sources and credits

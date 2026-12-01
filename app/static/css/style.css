@@ -441,6 +441,11 @@ button:hover { background: var(--accent-hover); border-color: var(--accent-hover
 .note-body { margin: var(--space-2) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .note-actions { display: flex; gap: var(--space-4); align-items: center; font-size: 0.9rem; }
 .note-actions form { margin: 0; }
+
+/* Payroll editor: one inline set form and one clear form per season row. */
+.payroll-cell { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.payroll-cell form { display: flex; gap: var(--space-2); align-items: center; margin: 0; }
+.payroll-cell input[type="text"] { width: 11rem; }
 .notes-panel .note-body { margin-bottom: 0; }
 
 /* ---- charts ----

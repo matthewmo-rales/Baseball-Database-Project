@@ -12,7 +12,7 @@
     Player search; the chart gallery is Charts; other query pages are Saved
     queries. Error pages outside any route mark nothing. -#}
 {%- set endpoint = request.endpoint or "" -%}
-{%- if request.blueprint == "teams" -%}{% set section = "teams" %}
+{%- if request.blueprint in ("teams", "payroll") -%}{% set section = "teams" %}
 {%- elif endpoint == "queries.gallery" -%}{% set section = "charts" %}
 {%- elif request.blueprint == "queries" -%}{% set section = "queries" %}
 {%- elif request.blueprint in ("main", "players", "compare", "notes") -%}{% set section = "players" %}

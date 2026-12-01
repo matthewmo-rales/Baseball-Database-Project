@@ -6,6 +6,12 @@ writes fail at the SQLite layer regardless of the SQL issued.
 get_rw_db() is for the notes blueprint's POST handlers only. Its authorizer
 denies everything except reads, functions, transactions and row writes to
 player_notes, so even a bug in a handler cannot touch the loaded data.
+
+get_payroll_db() is for the payroll blueprint's POST handlers only. Its
+authorizer denies everything except reads, functions, transactions and
+UPDATE of the single column team_stats.payroll_usd: no INSERT, no DELETE, no
+other column, no other table. The two write connections are separate so that
+neither authorizer has to be widened for the other.
 """
 import logging
 import sqlite3
@@ -104,8 +110,43 @@ def get_rw_db():
     return g.rw_db
 
 
+PAYROLL_TABLE = "team_stats"
+PAYROLL_COLUMN = "payroll_usd"
+
+
+def payroll_authorizer(action, arg1, arg2, db_name, source):
+    """Default deny. For SQLITE_UPDATE, arg1 is the table and arg2 the column.
+
+    SQLite reports one UPDATE callback per column in the SET list and nothing
+    for the generated (virtual) columns, which are not stored. A plain
+    `UPDATE team_stats SET payroll_usd = ? WHERE team_id = ? AND season_year = ?`
+    therefore produces UPDATE(team_stats, payroll_usd) plus READ callbacks for
+    the WHERE columns, so no extra allowance is needed. INSERT and DELETE are
+    never allowed.
+    """
+    if action in _ALWAYS_ALLOWED:
+        return sqlite3.SQLITE_OK
+    if (action == sqlite3.SQLITE_UPDATE and db_name == "main"
+            and arg1 == PAYROLL_TABLE and arg2 == PAYROLL_COLUMN):
+        return sqlite3.SQLITE_OK
+    log.warning(
+        "sqlite authorizer denied %s (%r, %r) on db %r",
+        _ACTION_NAMES.get(action, action), arg1, arg2, db_name,
+    )
+    return sqlite3.SQLITE_DENY
+
+
+def get_payroll_db():
+    """Read-write connection that can only update team_stats.payroll_usd."""
+    if "payroll_db" not in g:
+        conn = _connect("rw")   # PRAGMA foreign_keys runs before the authorizer
+        conn.set_authorizer(payroll_authorizer)
+        g.payroll_db = conn
+    return g.payroll_db
+
+
 def close_db(exc=None):
-    for key in ("ro_db", "rw_db"):
+    for key in ("ro_db", "rw_db", "payroll_db"):
         conn = g.pop(key, None)
         if conn is not None:
             conn.close()

@@ -242,12 +242,47 @@ users write through the Flask app (the project's CRUD requirement).
   notes included, byte-for-byte untouched. The earlier in-place rebuild could
   not promise that: `executescript` commits each `DROP` as it runs, so a
   failure partway through left a half-dropped database.
-- **It is the only relation the app can write.** Page reads use a `mode=ro`
-  connection. The notes POST handlers use a separate read-write connection
-  with a `sqlite3` authorizer that denies by default and allows only reads,
-  function calls, transactions, and `INSERT`/`UPDATE`/`DELETE` on
-  `player_notes`. DDL, `ATTACH`, `PRAGMA` and writes to any other table are
-  refused by SQLite itself, whatever SQL a handler sends.
+- **It is the only relation the app can insert into or delete from, and the
+  only one whose rows are app-owned.** Page reads use a `mode=ro` connection.
+  The notes POST handlers use a separate read-write connection with a
+  `sqlite3` authorizer that denies by default and allows only reads, function
+  calls, transactions, and `INSERT`/`UPDATE`/`DELETE` on `player_notes`. DDL,
+  `ATTACH`, `PRAGMA` and writes to any other table are refused by SQLite
+  itself, whatever SQL a handler sends.
+
+#### Second write path: `team_stats.payroll_usd`
+
+The app has two write paths, each on its own connection with its own
+authorizer, and no schema change was needed for the second.
+
+- **Why this column.** `payroll_usd` is the one loaded column that comes from
+  a hand-compiled external source (Spotrac and Cot's Contracts), so correcting
+  it in the app is realistic. Every other loaded column is a FanGraphs
+  aggregate that the loader can re-pull.
+- **What the payroll connection may do.** Read, call functions, run
+  transactions, and `UPDATE` the column `payroll_usd` of `team_stats`. The
+  authorizer's column argument is checked, so an `UPDATE` that also sets
+  `wins`, or any other column, is denied as a whole. There is no `INSERT` or
+  `DELETE` on `team_stats`, no write to any other table, and no DDL. The notes
+  authorizer is unchanged and still cannot touch `team_stats`.
+- **What SQLite reports for the `UPDATE`.** For
+  `UPDATE team_stats SET payroll_usd = ? WHERE team_id = ? AND season_year = ?`
+  the authorizer sees one `UPDATE(team_stats, payroll_usd)` plus `READ`
+  callbacks for the `WHERE` columns. The generated columns (`win_pct`,
+  `run_differential`, `pythag_win_pct`) are virtual, so they produce no
+  callbacks at all, and there are no triggers. No extra allowance was needed,
+  and a test records the callbacks so a change in SQLite's behavior shows up.
+- **Normalization is unaffected.** No attribute or dependency was added:
+  `{team_id, season_year} → payroll_usd` is the same dependency as before, and
+  the generated columns do not depend on `payroll_usd`. `team_stats` stays in
+  BCNF. The existing `CHECK (payroll_usd IS NULL OR payroll_usd > 0)` is the
+  database backstop for the form's 1 to 1,000,000,000 range, and "Clear" sets
+  the column to `NULL`.
+- **Known limitation: a rebuild overwrites in-app edits.** `scripts/load_data.py`
+  reloads payroll from `database/payroll.csv` on every rebuild, so a value
+  changed in the app reverts to the CSV's value (or `NULL` if there is no CSV).
+  Unlike notes, payroll edits are deliberately not carried across rebuilds. To
+  keep a correction, edit `payroll.csv` too.
 
 ---
 
