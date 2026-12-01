@@ -284,6 +284,41 @@ authorizer, and no schema change was needed for the second.
   Unlike notes, payroll edits are deliberately not carried across rebuilds. To
   keep a correction, edit `payroll.csv` too.
 
+#### Third write path: `players`, admin-only, command line
+
+Player records are written by a third role, a data administrator, through
+`scripts/manage_players.py`. No schema change was needed.
+
+- **Separation of roles.** Web users can write `player_notes` and
+  `team_stats.payroll_usd` and nothing else. No route writes `players`. The CLI
+  is a separate program with its own connection and does not go through the
+  app's authorizers; the control is that it is not part of the web app.
+- **It shows the constraints doing their job.** `bats`, `throws` and
+  `primary_position` are CHECK enums, and the CLI's allowed values are the
+  same lists (a test parses `schema.sql` to keep them equal). The CLI
+  validates first and the CHECK is the backstop. `mlbam_id` and `bbref_id`
+  are `UNIQUE` and are left NULL, which SQLite allows many times over.
+- **Deletes follow the foreign keys' real actions.** `batting_stats` and
+  `pitching_stats` reference `players` `ON DELETE CASCADE`; `player_notes` is
+  `ON DELETE RESTRICT`. SQLite would therefore delete a player's stat rows
+  silently along with the player, and refuse only if notes exist. The CLI
+  reads the actions from the database (`pragma_foreign_key_list`) and refuses
+  to delete any player who has stat or note rows, so the cascade is never
+  used through this path. A player with no referencing rows can be deleted.
+- **Ids for added players are negative.** `player_id` is the FanGraphs id, a
+  positive integer, and the schema has no rule for ids that do not come from
+  FanGraphs. A negative id cannot collide with a loaded id now or after a
+  rebuild. Next id = lowest negative id in use (or 0) minus 1.
+- **Normalization is unaffected.** No attribute or dependency was added.
+  `full_name` is stored on `players` as before and the CLI keeps it equal to
+  `first_name || ' ' || last_name` when it writes a name part.
+- **Known limitation: a rebuild removes manual changes.** The loader recreates
+  `players` from FanGraphs and Chadwick, so manually added players and edits
+  are lost. There is no carry-over; notes are carried across rebuilds only
+  because the app owns them. A manually added player cannot hold stat rows (the
+  loader is the only source of them), so it also holds no notes unless a note
+  was written to its id directly.
+
 ---
 
 ## 4. Deliberate exceptions to strict normalization

@@ -100,7 +100,9 @@ def test_security_headers_on_every_response_type(test_db_path, method, url, stat
     kwargs = {"data": {"body": "x" * 20_000}} if status == 413 else {}
     resp = getattr(client, method)(url, **kwargs)
     assert resp.status_code == status
-    assert resp.mimetype == kind
+    # Python 3.11 maps .js to application/javascript, 3.12+ to text/javascript.
+    js = {"text/javascript", "application/javascript"}
+    assert resp.mimetype == kind or (kind in js and resp.mimetype in js)
     assert resp.headers["Content-Security-Policy"] == CSP
     assert resp.headers["X-Content-Type-Options"] == "nosniff"
     assert resp.headers["Referrer-Policy"] == "same-origin"

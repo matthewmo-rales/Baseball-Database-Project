@@ -4,7 +4,7 @@ How to build the database, run the app and run the tests on a fresh clone. Every
 
 ## 1. Prerequisites
 
-- **Python 3.14.** Tested on Python 3.14.7 with the bundled SQLite 3.50.4. The versions in `requirements.txt` are pinned to what was tested.
+- **Python 3.11 or newer.** The full test suite passes on 3.11, 3.12 and 3.14 (SQLite 3.50.4 on 3.14). 3.10 cannot install the pinned pandas. The versions in `requirements.txt` are pinned to what was tested.
 - **git.**
 - An internet connection for the first database build.
 
@@ -124,7 +124,7 @@ pytest
 pytest
 ```
 
-The suite (595 tests) takes about three minutes. The tests use a small fictional database built from `design/schema.sql`, so they don't need `database/baseball.db`. The 2 tests that check the real database are skipped when it hasn't been built (`593 passed, 2 skipped`).
+The suite (638 tests) takes about three minutes. The tests use a small fictional database built from `design/schema.sql`, so they don't need `database/baseball.db`. The 2 tests that check the real database are skipped when it hasn't been built (`636 passed, 2 skipped`).
 
 ## Test queries
 
@@ -140,6 +140,28 @@ The runner needs only the Python standard library, opens `database/baseball.db` 
 ```sh
 sqlite3 database/baseball.db < test_queries/test_queries.sql
 ```
+
+## Data administrator CLI
+
+`scripts/manage_players.py` is the interface for the data administrator role: maintaining player records from the command line. It needs only the Python standard library (3.10+). Run it from the repo root with the virtual environment active, or pass `--db PATH` to use another database file. A missing database is an error; the tool never creates one.
+
+```sh
+python scripts/manage_players.py list --name trout            # accent-insensitive, up to 50 rows
+python scripts/manage_players.py show 10155                   # one player plus batting, pitching and note row counts
+python scripts/manage_players.py add --first Ada --last Admin --birth-date 1999-12-31 --bats L --throws R --position SS
+python scripts/manage_players.py update -1 --throws L         # changes only the fields you give
+python scripts/manage_players.py delete -1                    # asks first; --yes skips the prompt
+```
+
+How it behaves:
+
+- **Who may write what.** Web users can write only notes and payroll. Player records are written only by this tool, which is a separate program on its own connection and deliberately does not go through the app's `sqlite3` authorizers. Treat it as a tool for whoever owns the database file, not something to expose to other users.
+- **IDs for added players are negative** (`-1`, `-2`, ...: one below the lowest negative id in use). FanGraphs ids are positive integers, so a manual id can never collide with a loaded player. The cross-site ids (`mlbam_id`, `bbref_id`) are left empty. The web app's player pages take positive ids only, so an added player appears nowhere in the app except through the database.
+- **Validation.** `--bats` and `--throws` accept `L`, `R`, `B`; `--position` accepts the values allowed by the `primary_position` CHECK in `design/schema.sql`; `--birth-date` must be a real `YYYY-MM-DD` date that is not in the future. Bad values are rejected before anything is written (exit 2). If one gets past, the database's CHECK constraint rejects it and the tool prints a one-line message instead of a traceback.
+- **Names.** `add` builds `full_name` as `first last`. `update` with `--first` or `--last` rebuilds `full_name` the same way. For a loaded player whose first or last name is empty, give both.
+- **Deleting.** `batting_stats` and `pitching_stats` reference `players` with `ON DELETE CASCADE`, so the database alone would delete a player's stat rows along with the player. `player_notes` is `ON DELETE RESTRICT`, so the database refuses to delete a player with notes. The tool never cascades: it refuses to delete any player who has stat or note rows, even with `--yes`, and says which tables reference the player and how many rows each holds.
+- **Writes.** Each write is one transaction with `PRAGMA foreign_keys = ON`, and the tool prints what changed. Exit codes: 0 success, 1 error (unknown id, refused delete, database rejection, missing database), 2 bad usage.
+- **A full rebuild loses manual changes.** `scripts/load_data.py` recreates `players` from the source data, so players added with this tool, and edits to loaded players, are gone after a rebuild. Unlike notes, there is no carry-over. Close the Flask app and DB Browser before writing, or SQLite may report the database as locked.
 
 ## 7. Troubleshooting
 

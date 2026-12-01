@@ -19,6 +19,9 @@ import pytest
 
 APP = Path(__file__).resolve().parent.parent / "app"
 EXECUTE_METHODS = {"execute", "executemany", "executescript"}
+# Scripts outside app/ that write to the database and so get the same check.
+# scripts/load_data.py is not listed: it builds its upsert SQL from column lists.
+SCRIPTS_CHECKED = [APP.parent / "scripts" / "manage_players.py"]
 
 # (file relative to app/, enclosing function) -> why it is allowed
 ALLOWLIST = {
@@ -72,13 +75,15 @@ def _function_of(node, parents):
 def collect_call_sites():
     """[(file, line, function, kind, ok, detail)] for every execute-family call."""
     sites = []
-    for path in sorted(APP.rglob("*.py")):
+    # app/ plus the admin CLI, held to the same rule with no allowlist entry.
+    files = [(p, p.relative_to(APP).as_posix()) for p in sorted(APP.rglob("*.py"))]
+    files += [(p, "scripts/" + p.name) for p in SCRIPTS_CHECKED]
+    for path, rel in files:
         source = path.read_text(encoding="utf-8")
         lines = source.splitlines()
         tree = ast.parse(source)
         consts = _module_constants(tree)
         parents = _enclosing_functions(tree)
-        rel = path.relative_to(APP).as_posix()
         for node in ast.walk(tree):
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                     and node.func.attr in EXECUTE_METHODS):
@@ -114,6 +119,12 @@ def test_allowlist_entries_are_used():
 def test_call_sites_were_found():
     kinds = {site[3] for site in collect_call_sites()}
     assert {"static", "registry", "allowlisted"} <= kinds
+
+
+def test_admin_cli_is_checked_and_has_no_dynamic_sql():
+    sites = [s for s in collect_call_sites() if s[0] == "scripts/manage_players.py"]
+    assert len(sites) >= 10, "the CLI's execute calls were not found"
+    assert all(s[3] == "static" for s in sites), [s for s in sites if s[3] != "static"]
 
 
 @pytest.mark.parametrize("snippet, expected", [

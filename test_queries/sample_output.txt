@@ -15,8 +15,8 @@ teams                  30
 batting_stats       15521
 pitching_stats       8968
 team_stats            330
-player_notes            1
-(8 rows, 1.3 ms)
+player_notes            6
+(8 rows, 2.5 ms)
 
 ==============================================================================
 -- T2: 2025 division standings
@@ -56,7 +56,7 @@ NL      West      San Diego Padres       90   72    0.556                81
 NL      West      San Francisco Giants   81   81      0.5                21
 NL      West      Arizona Diamondbacks   80   82    0.494                 6
 NL      West      Colorado Rockies       43  119    0.265              -424
-(30 rows, 0.2 ms)
+(30 rows, 0.3 ms)
 
 ==============================================================================
 -- T3: Top 10 home run hitters, 2025
@@ -78,7 +78,7 @@ rank  player_id  player           home_runs
   10      35110  Nick Kurtz              36
   10      25976  Riley Greene            36
   10      17548  Taylor Ward             36
-(12 rows, 1.4 ms)
+(12 rows, 1.7 ms)
 
 ==============================================================================
 -- T4: Average wRC+ and WAR per 600 PA by position, qualified hitters
@@ -119,6 +119,6 @@ season  player_id  player              team         war
   2023      18401  Ronald Acuña Jr.    ATL          9.1
   2024      15640  Aaron Judge         NYY         11.2
   2025      15640  Aaron Judge         NYY         10.1
-(11 rows, 11.4 ms)
+(11 rows, 11.9 ms)
 
 RESULT: all 5 test queries ran and returned rows.
