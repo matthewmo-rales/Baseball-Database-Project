@@ -1,10 +1,5 @@
-# Direct dependencies, pinned to the versions tested (Python 3.11, 3.12 and 3.14; SQLite 3.50.4).
-# Python 3.11 is the minimum: pandas 3.0 does not install on 3.10.
-# No pybaseball: it scrapes a retired FanGraphs endpoint. See scripts/load_data.py.
-
-# Loader (scripts/load_data.py)
-pandas==3.0.6
-requests==2.34.2
+# Direct dependencies for the web app and the tests, pinned to the versions tested.
+# The loader's packages (pandas, requests) are in requirements-loader.txt.
 
 # Web app (app/)
 Flask==3.1.3

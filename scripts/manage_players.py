@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Data administrator CLI: maintain player records in database/baseball.db.
 
-The third interface, for the third user role. Web users can write notes and
+Interface 4, for the data administrator role. Web users can write notes and
 payroll; player records are admin-only and are changed only here. This tool is
 deliberately separate from the Flask app: it does not go through the app's
 sqlite3 authorizers, so keep it out of anything served to other people.

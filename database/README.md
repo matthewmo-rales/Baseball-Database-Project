@@ -9,7 +9,7 @@ From the repo root, with Python 3 (full walkthrough for Windows and macOS/Linux:
 ```sh
 python -m venv venv
 venv\Scripts\activate          # macOS/Linux: source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-loader.txt
 python scripts/load_data.py --refresh
 ```
 

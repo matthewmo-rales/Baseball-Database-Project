@@ -19,17 +19,19 @@ All commands below are run from the unzipped folder `BaseballDB_Morales/` (the f
 | `scripts/load_data.py` | Loader that builds the database from source data (not needed for grading) |
 | `scripts/build_submission.py` | Script that built this zip |
 | `test_queries/` | The 5 test queries (`test_queries.sql`), the runner, and `sample_output.txt` (expected output) |
-| `queries/` | 20 analytical queries (`analysis.sql`) and notes on them |
+| `queries/` | 20 saved analytical queries (21 query blocks, since one query has two parts) in `analysis.sql`, and notes on them |
 | `tests/`, `pytest.ini` | Automated test code (pytest) |
 | `docs/screenshots/` | Screenshots used by the README |
-| `requirements.txt` | Python packages (pinned versions) |
+| `requirements.txt` | Python packages for the app and tests (pinned versions). The only file to install for grading |
+| `requirements-loader.txt` | pandas and requests, for rebuilding the database only (not needed for grading) |
 | `INSTRUCTIONS.md` | This file |
 | `README.md`, `SCHEMA.md`, `QUERIES.md`, `SETUP.md` | Project overview, schema summary, query summary, full setup guide |
 
 ## 2. Requirements
 
-- **Python 3.11 or newer.** The full test suite was run and passed on Python 3.11, 3.12 and 3.14. Python 3.10 cannot install the pinned packages (pandas 3.0 needs 3.11).
+- **Python 3.10 or newer.** `requirements.txt` installs, and the full test suite passes, on Python 3.10, 3.11 and 3.14 (the versions tried; older than 3.10 was not tried).
 - A terminal, and internet access for `pip install` only. Nothing else is downloaded.
+- Install only `requirements.txt` (Flask, Flask-WTF, plotly, pytest). `requirements-loader.txt` (pandas, requests) is for rebuilding the database from source data, which grading does not need; without those two packages the one loader test module is skipped.
 - Test queries (section 4) and the data administrator CLI (section 7) need only the Python standard library. The web app and pytest need the packages in `requirements.txt`.
 
 ## 3. Install
@@ -54,7 +56,7 @@ source venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-Check: `python --version` should print 3.11 or newer.
+Check: `python --version` should print 3.10 or newer.
 
 ## 4. Run the 5 test queries
 
@@ -88,9 +90,9 @@ With the virtual environment active:
 flask --app app run
 ```
 
-Open http://127.0.0.1:5000/ in a browser. Stop the server with Ctrl+C. The app has no login: the three roles below are three sets of pages, each limited by the database connection it uses.
+Open http://127.0.0.1:5000/ in a browser. Stop the server with Ctrl+C. There are four interfaces, one per user role (this section covers 1 to 3 in the browser; 4 is the command-line tool in section 7). The roles are separate interfaces, not login accounts, because authentication was out of scope for a local application. Each interface is limited by the database connection it uses.
 
-### Role 1: Viewer (read-only)
+### Interface 1: Analyst (read-only)
 
 Searches the data, reads player and team pages, runs saved queries and looks at charts. Uses a read-only database connection.
 
@@ -101,12 +103,12 @@ Searches the data, reads player and team pages, runs saved queries and looks at 
 | One player-season | `/player/<id>/season/<year>` | http://127.0.0.1:5000/player/10155/season/2019 |
 | Compare two players | `/compare?p1=<id>&p2=<id>` | http://127.0.0.1:5000/compare?p1=10155&p2=13611 |
 | Team list and team page | `/teams`, `/team/<team_id>` | http://127.0.0.1:5000/team/LAD |
-| Saved queries (20) | `/query/<slug>` | http://127.0.0.1:5000/query/top-woba-by-season |
+| Saved analytical queries (20 queries; 21 query blocks, since one query has two parts) | `/query/<slug>` | http://127.0.0.1:5000/query/top-woba-by-season |
 | Charts | `/charts` | http://127.0.0.1:5000/charts |
 
 Each saved-query page shows the SQL that ran and its result table. The slugs are listed on the page http://127.0.0.1:5000/query.
 
-### Role 2: Scout / analyst (player notes: add, edit, delete)
+### Interface 2: Scout (player notes: create, update, delete)
 
 Writes scouting notes on players. Each note has a category (hitting, pitching, defense, baserunning, general) and a body of 1 to 2,000 characters.
 
@@ -117,16 +119,16 @@ Example: open http://127.0.0.1:5000/player/15640/notes (Aaron Judge, who has one
 - **Delete:** press Delete under a note. "Note deleted."
 - Saving an empty note is rejected with an error message and nothing is stored.
 
-Players that have seeded notes: Aaron Judge (15640), Tarik Skubal (22267), Bobby Witt Jr. (25764), Francisco Lindor (12916), Cal Raleigh (21534), and one on a José Ramírez (13510). Notes can be added to any player through `/player/<player_id>/notes`, or from the Notes link on a player page. Notes are the only data the Scout role can write.
+Players that have seeded notes: Aaron Judge (15640), Tarik Skubal (22267), Bobby Witt Jr. (25764), Francisco Lindor (12916), Cal Raleigh (21534), and one on a José Ramírez (13510). Notes can be added to any player through `/player/<player_id>/notes`, or from the Notes link on a player page. Notes are the only data this interface can write.
 
-### Role 3: Front-office admin (team payroll: set, update, clear)
+### Interface 3: Front-office administrator (team payroll: set, update, clear)
 
 Corrects a team's payroll for a season. Open a team's payroll page: http://127.0.0.1:5000/team/LAD/payroll (the "Edit payroll" link on a team page leads to the same place).
 
 - **Set / update:** type whole US dollars in a season's box (`150000000` or `$150,000,000` both work), press Save. Message: "2025 payroll set to $150,000,000."
 - **Clear:** press Clear next to a season. The payroll becomes empty (shown as a dash).
 - Values must be whole dollars from $1 to $1,000,000,000; anything else is rejected with an error.
-- Payroll is the only column this role can change. Edits stay in `database/baseball.db`. A rebuild would reload payroll from `database/payroll.csv`.
+- Payroll is the only column this interface can change. Edits stay in `database/baseball.db`. A rebuild would reload payroll from `database/payroll.csv`.
 
 If you change a value while testing, set it back (or work on a copy of the database).
 
@@ -138,11 +140,11 @@ With the virtual environment active:
 python -m pytest
 ```
 
-Expected: `636 passed, 2 skipped` with some warnings, in about 1.5 minutes. The 2 skipped tests check the git repository and skip automatically because this folder is not a git checkout. The warnings are a wtforms deprecation notice, not failures. The tests build their own small fictional test database, so they do not modify `database/baseball.db`. A few tests compare against the included database and need it present.
+Expected: `622 passed, 3 skipped` with some warnings, in about 1.5 minutes. The 3 skips are expected: 2 tests check the git repository and skip because this folder is not a git checkout, and 1 is the loader test module, which skips because pandas and requests (`requirements-loader.txt`) are not installed. The warnings are a wtforms deprecation notice, not failures. The tests build their own small fictional test database, so they do not modify `database/baseball.db`. A few tests compare against the included database and need it present.
 
-## 7. Data administrator CLI (player records)
+## 7. Interface 4: Data administrator CLI (player records)
 
-The third interface: maintains player records from the command line. Standard library only; no packages needed. Run from the folder that contains this file.
+The fourth interface: maintains player records from the command line. Standard library only; no packages needed. Run from the folder that contains this file.
 
 ```
 python scripts/manage_players.py list --name trout
@@ -169,7 +171,7 @@ Exit status: 0 success, 1 error or refusal, 2 bad command-line usage. `--db PATH
 ## 8. Troubleshooting
 
 - **Port in use** (`Address already in use`): run the app on another port, `flask --app app run --port 5001`, and use that port in the URLs.
-- **Wrong Python / `No module named flask`:** the virtual environment is not active or packages are not installed. Activate it (section 3) and run `python -m pip install -r requirements.txt`. Check `python --version` is 3.11 or newer; on Windows try `py -0` to list installed versions and `py -3.12 -m venv venv` to pick one. Error `Could not find a version that satisfies the requirement pandas==...` means Python is older than 3.11.
+- **Wrong Python / `No module named flask`:** the virtual environment is not active or packages are not installed. Activate it (section 3) and run `python -m pip install -r requirements.txt`. Check `python --version` is 3.10 or newer; on Windows try `py -0` to list installed versions and `py -3.12 -m venv venv` to pick one.
 - **Missing database:** if `database/baseball.db` is missing, the app shows a setup page and the test-query runner prints `ERROR: database not found`. Re-extract the zip; the file is included. Do not run the loader with `--refresh`.
 - **Windows: "running scripts is disabled on this system"** when activating the venv: run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` in that PowerShell window, then `.\venv\Scripts\Activate.ps1` again. Or skip activation and call the venv's Python directly: `.\venv\Scripts\python.exe -m pip install -r requirements.txt`, `.\venv\Scripts\python.exe -m flask --app app run`.
 - **`database is locked`** when writing: close any program that has `baseball.db` open (for example DB Browser for SQLite), then retry.

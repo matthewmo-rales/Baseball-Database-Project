@@ -4,7 +4,7 @@ How to build the database, run the app and run the tests on a fresh clone. Every
 
 ## 1. Prerequisites
 
-- **Python 3.11 or newer.** The full test suite passes on 3.11, 3.12 and 3.14 (SQLite 3.50.4 on 3.14). 3.10 cannot install the pinned pandas. The versions in `requirements.txt` are pinned to what was tested.
+- **Python 3.11 or newer for the database rebuild** (pandas 3.0, in `requirements-loader.txt`, does not install on 3.10). The app and tests (`requirements.txt` alone) install and pass on 3.10, 3.11 and 3.14; SQLite 3.50.4 on 3.14. The pinned versions are what was tested.
 - **git.**
 - An internet connection for the first database build.
 
@@ -22,7 +22,7 @@ python3 --version
 
 ## 2. Clone and install
 
-The install step downloads about 30 packages; clone plus install took about three minutes in the check.
+The install step downloads about 30 packages; clone plus install took about three minutes in the check. `requirements.txt` is enough to run the app, the tests, the test queries and the CLI. `requirements-loader.txt` (pandas, requests) is needed only to rebuild the database in step 3, so this guide installs both.
 
 ```powershell
 # Windows PowerShell
@@ -31,7 +31,7 @@ cd Baseball-analytics-db
 py -3.14 -m venv venv
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-loader.txt
 ```
 
 The `Set-ExecutionPolicy` line lets `Activate.ps1` run in this PowerShell window only. `RemoteSigned` still blocks unsigned scripts downloaded from the internet, and the setting resets when the window closes.
@@ -42,7 +42,7 @@ git clone https://github.com/matthewmo-rales/Baseball-Database-Project Baseball-
 cd Baseball-analytics-db
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-loader.txt
 ```
 
 Every later step assumes the virtual environment is active (your prompt starts with `(venv)`). In a new terminal, run the `Set-ExecutionPolicy` line (Windows) and the activation line again.
@@ -124,7 +124,7 @@ pytest
 pytest
 ```
 
-The suite (638 tests) takes about three minutes. The tests use a small fictional database built from `design/schema.sql`, so they don't need `database/baseball.db`. The 2 tests that check the real database are skipped when it hasn't been built (`636 passed, 2 skipped`).
+The suite (638 tests) takes about three minutes. If pandas and requests are not installed (only `requirements.txt`), the loader test module skips itself. The tests use a small fictional database built from `design/schema.sql`, so they don't need `database/baseball.db`. The 2 tests that check the real database are skipped when it hasn't been built (`636 passed, 2 skipped`).
 
 ## Test queries
 
@@ -143,7 +143,7 @@ sqlite3 database/baseball.db < test_queries/test_queries.sql
 
 ## Data administrator CLI
 
-`scripts/manage_players.py` is the interface for the data administrator role: maintaining player records from the command line. It needs only the Python standard library (3.10+). Run it from the repo root with the virtual environment active, or pass `--db PATH` to use another database file. A missing database is an error; the tool never creates one.
+`scripts/manage_players.py` is interface 4, for the data administrator role: maintaining player records from the command line. The app's other three interfaces are 1 Analyst (read-only), 2 Scout (player notes) and 3 Front-office administrator (team payroll). The roles are separate interfaces, not login accounts, because authentication was out of scope for a local application. The tool needs only the Python standard library (3.10+). Run it from the repo root with the virtual environment active, or pass `--db PATH` to use another database file. A missing database is an error; the tool never creates one.
 
 ```sh
 python scripts/manage_players.py list --name trout            # accent-insensitive, up to 50 rows

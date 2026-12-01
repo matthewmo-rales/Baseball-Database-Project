@@ -185,6 +185,7 @@ def test_no_instance_or_database_data_is_tracked():
 # purpose; anything else that ends up tracked fails the test below.
 TRACKED_MARKDOWN = {
     "README.md",
+    "INSTRUCTIONS.md",
     "SETUP.md",
     "SCHEMA.md",
     "QUERIES.md",

@@ -4,7 +4,7 @@
 Standard library only. Contents: every file from `git ls-files` plus
 database/baseball.db and database/payroll.csv (if present), all under one top
 folder, BaseballDB_Morales/. Nothing else is added (no venv, caches,
-database/raw, *.tmp). Run it from a git checkout:
+database/raw, *.tmp, submission/, the report). Run it from a git checkout:
 
     python scripts/build_submission.py
 
@@ -46,6 +46,12 @@ def check_db():
         conn.close()
 
 
+def excluded(path):
+    """Never zip anything under submission/ or the report, tracked or not."""
+    parts = Path(path).parts
+    return parts[0] == "submission" or parts[-1].lower().startswith("csc4402_report")
+
+
 def file_list():
     out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True,
                          capture_output=True).stdout.decode("utf-8")
@@ -53,7 +59,7 @@ def file_list():
     for extra in EXTRA:
         if (ROOT / extra).is_file() and extra not in files:
             files.append(extra)
-    return sorted(f for f in files if (ROOT / f).is_file())
+    return sorted(f for f in files if (ROOT / f).is_file() and not excluded(f))
 
 
 def main():

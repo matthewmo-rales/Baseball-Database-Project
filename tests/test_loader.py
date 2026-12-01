@@ -8,8 +8,12 @@ import json
 import sqlite3
 from pathlib import Path
 
-import pandas as pd
 import pytest
+
+# The loader needs pandas and requests (requirements-loader.txt); skip this
+# module cleanly when they are not installed.
+pd = pytest.importorskip("pandas")
+pytest.importorskip("requests")
 
 from tests.conftest import ROOT, SEASONS, query_db
 

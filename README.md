@@ -29,13 +29,14 @@ More screenshots: [docs/screenshots/](docs/screenshots/).
 - **Player pages:** season-by-season batting and pitching, and a chart of WAR per 162 games against the mean of other qualified players at the same position.
 - **Season pages** with the full stat line and league ranks among qualified hitters.
 - **Compare** two players on one WAR chart.
-- **Saved queries:** all 21 query blocks from `queries/analysis.sql`, each with its business question, technique, caveats, results, the exact SQL that ran, and a season filter where the output has a season column.
+- **Four interfaces, one per user role:** 1 Analyst (read-only: search, player and team pages, compare, saved queries, charts), 2 Scout (player notes: create, update, delete), 3 Front-office administrator (team payroll: set, update, clear), 4 Data administrator (player records, command line). The roles are separate interfaces, not login accounts, because authentication was out of scope for a local application.
+- **Saved queries:** all 20 saved analytical queries (21 query blocks, since one query has two parts) from `queries/analysis.sql`, each with its business question, technique, caveats, results, the exact SQL that ran, and a season filter where the output has a season column.
 - **Charts** built from saved-query output: wOBA leaderboard (Q01), payroll vs. win % (Q03), birth-cohort WAR (Q10), and aging curves (Q16).
 - **Teams** list grouped by league and division, searchable by team name, city or abbreviation.
 - **Team pages** with season results and single-team rosters.
 - **Player notes:** create, edit and delete notes on a player.
 - **Payroll editor:** a front-office admin page per team (`/team/<id>/payroll`) to set, update or clear a season's payroll, the one loaded column that comes from a hand-compiled source. A database rebuild reloads payroll from `payroll.csv`, so in-app edits are overwritten by a rebuild.
-- **Data administrator CLI:** `scripts/manage_players.py` lists, shows, adds, updates and deletes player records from the command line, the third interface for the third user role. Web users can write only notes and payroll; player records are admin-only. It refuses to delete a player who has stat or note rows, and lets the schema's CHECK, UNIQUE and foreign-key constraints reject bad data. Manually added players are lost on a full rebuild. See [SETUP.md](SETUP.md#data-administrator-cli).
+- **Data administrator CLI:** `scripts/manage_players.py` lists, shows, adds, updates and deletes player records from the command line: interface 4, the data administrator. Web users can write only notes and payroll; player records are admin-only. It refuses to delete a player who has stat or note rows, and lets the schema's CHECK, UNIQUE and foreign-key constraints reject bad data. Manually added players are lost on a full rebuild. See [SETUP.md](SETUP.md#data-administrator-cli).
 - **Dark-first interface** that follows the operating system's light or dark setting.
 - **Keyboard access:** a skip link to the main content is the first Tab stop, and every interactive element shows a visible focus ring.
 - **Contrast checked to WCAG AA in both themes:** at least 4.5:1 for text and 3:1 for input borders and the focus ring.
@@ -109,7 +110,7 @@ About 6 minutes on a fresh clone, most of it downloading packages and data.
 
 ```sh
 py -3.14 -m venv venv; venv\Scripts\Activate.ps1   # macOS/Linux: python3 -m venv venv; source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-loader.txt
 python scripts/load_data.py --refresh
 flask --app app run                                # then open http://127.0.0.1:5000
 ```
